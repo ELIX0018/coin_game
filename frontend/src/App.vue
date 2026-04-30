@@ -217,12 +217,20 @@ const setupSocket = () => {
   })
   
   socket.value.on('game_state_update', (data) => {
+    console.log('Received game_state_update, game_ended:', data.game_ended)
+    if (gameState.game_ended && !data.game_ended) {
+      console.log('Ignoring game_state_update because game already ended')
+      return
+    }
     updateGameState(data)
   })
   
   socket.value.on('game_ended', (data) => {
+    console.log('Received game_ended event:', data)
     updateGameState(data)
     stopTimer()
+    console.log('Game ended, game_ended flag:', gameState.game_ended)
+    console.log('Players:', gameState.players)
   })
   
   socket.value.on('left_room', () => {
@@ -235,23 +243,34 @@ const setupSocket = () => {
 }
 
 const updateGameState = (state) => {
-  gameState.players = state.players
-  gameState.walls = state.walls
-  gameState.coins = state.coins
+  console.log('Updating game state:', state)
+  gameState.players = { ...state.players }
+  gameState.walls = [...state.walls]
+  gameState.coins = [...state.coins]
   gameState.game_started = state.game_started
   gameState.game_ended = state.game_ended
   gameState.grid_size = state.grid_size
   gameState.start_time = state.start_time
   gameState.game_duration = state.game_duration
+  console.log('Game state updated, game_ended:', gameState.game_ended)
 }
 
 const startTimer = () => {
+  console.log('Starting timer, start_time:', gameState.start_time)
   stopTimer()
+  
+  if (!gameState.start_time) {
+    console.warn('start_time is null, using current time as fallback')
+    gameState.start_time = Date.now() / 1000
+  }
+  
   timerInterval.value = setInterval(() => {
-    const elapsed = Math.floor(Date.now() / 1000 - (gameState.start_time || 0))
+    const currentTime = Date.now() / 1000
+    const elapsed = Math.floor(currentTime - (gameState.start_time || currentTime))
     remainingTime.value = Math.max(0, gameState.game_duration - elapsed)
     
     if (remainingTime.value <= 0) {
+      console.log('Timer reached 0, stopping timer')
       stopTimer()
     }
   }, 1000)
